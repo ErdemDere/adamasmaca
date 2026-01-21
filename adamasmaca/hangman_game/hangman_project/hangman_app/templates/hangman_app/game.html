@@ -1,0 +1,439 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="game-container">
+    <div class="game-header">
+        <div class="header-left">
+            <h1>Adam Asmaca</h1>
+            <a href="{% url 'hangman_app:index' %}" class="back-link">← Geri</a>
+        </div>
+        <div class="header-right">
+            <div class="difficulty-tag" id="difficultyTag">
+                ZORLUK: <span id="diffTag">KOLAY</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-content">
+        <div class="game-board">
+            <!-- Hangman Drawing -->
+            <div class="hangman-drawing">
+                <svg viewBox="0 0 200 250" width="150" height="190">
+                    <!-- Gallows -->
+                    <line x1="10" y1="230" x2="150" y2="230" stroke="black" stroke-width="4" />
+                    <line x1="50" y1="230" x2="50" y2="20" stroke="black" stroke-width="4" />
+                    <line x1="50" y1="20" x2="130" y2="20" stroke="black" stroke-width="4" />
+                    <line x1="130" y1="20" x2="130" y2="50" stroke="black" stroke-width="4" />
+
+                    <!-- Head -->
+                    <circle id="head" cx="130" cy="70" r="20" stroke="black" stroke-width="4" fill="none"
+                        class="hidden" />
+
+                    <!-- Body -->
+                    <line id="body" x1="130" y1="90" x2="130" y2="150" stroke="black" stroke-width="4" class="hidden" />
+
+                    <!-- Left Arm -->
+                    <line id="leftArm" x1="130" y1="110" x2="100" y2="130" stroke="black" stroke-width="4"
+                        class="hidden" />
+
+                    <!-- Right Arm -->
+                    <line id="rightArm" x1="130" y1="110" x2="160" y2="130" stroke="black" stroke-width="4"
+                        class="hidden" />
+
+                    <!-- Left Leg -->
+                    <line id="leftLeg" x1="130" y1="150" x2="110" y2="190" stroke="black" stroke-width="4"
+                        class="hidden" />
+
+                    <!-- Right Leg -->
+                    <line id="rightLeg" x1="130" y1="150" x2="150" y2="190" stroke="black" stroke-width="4"
+                        class="hidden" />
+                </svg>
+            </div>
+
+            <!-- Game Info -->
+            <div class="game-info">
+                <div class="info-box">
+                    <label>Kelime:</label>
+                    <div class="word-display" id="wordDisplay">_ _ _ _ _</div>
+                </div>
+
+                <div class="info-box">
+                    <label>Kategori:</label>
+                    <div class="category-display" id="category">Yükleniyor...</div>
+                </div>
+
+                <div class="info-box">
+                    <label>İpucu:</label>
+                    <div class="hint-display" id="hint">Yükleniyor...</div>
+                </div>
+
+                <div class="guesses-info">
+                    <div class="guesses-left">
+                        <span class="label">Kalan Hak:</span>
+                        <span class="value" id="guessesLeft">6</span>
+                    </div>
+                    <div class="incorrect-count">
+                        <span class="label">Yanlış:</span>
+                        <span class="value" id="incorrectCount">0</span>
+                    </div>
+                    <div class="time-display">
+                        <span class="label">Süre:</span>
+                        <span class="value" id="timerDisplay">0:00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Guessed Letters -->
+        <div class="guessed-letters">
+            <h3>Tahmin Edilen Harfler:</h3>
+            <div id="guessedLetters" class="letters-grid"></div>
+        </div>
+
+        <!-- Letter Keyboard -->
+        <div class="letter-keyboard">
+            <h3>Bir Harf Seçin:</h3>
+            <div id="letterKeyboard" class="keyboard-grid"></div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="input-area">
+            <input type="text" id="letterInput" class="letter-input" placeholder="Bir harf girin (A-Z)" maxlength="1"
+                autocomplete="off">
+            <button id="guessBtn" class="btn btn-primary">Tahmin Et</button>
+        </div>
+
+        <!-- Message -->
+        <div id="message" class="message"></div>
+
+        <!-- Game Over Overlay -->
+        <div id="gameOverOverlay" class="overlay hidden">
+            <div class="overlay-content">
+                <h2 id="gameOverTitle">Oyun Bitti!</h2>
+                <p id="gameOverMessage"></p>
+                <div id="finalWord"></div>
+                <div id="finalScore"></div>
+                <button class="btn btn-primary" onclick="location.href='{% url 'hangman_app:index' %}'">Tekrar
+                    Oyna</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentGameId = null;
+    const hangmanParts = ['head', 'body', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'];
+    // Turkish alphabet
+    const alphabet = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ'.split('');
+    let usedLetters = [];
+    let timerInterval = null;
+    let secondsElapsed = 0;
+    let gameActive = true;
+
+    // Format time as MM:SS
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    // Start the timer
+    function startTimer() {
+        secondsElapsed = 0;
+        gameActive = true;
+        if (timerInterval) clearInterval(timerInterval);
+
+        timerInterval = setInterval(() => {
+            if (gameActive) {
+                secondsElapsed++;
+                document.getElementById('timerDisplay').textContent = formatTime(secondsElapsed);
+            }
+        }, 1000);
+    }
+
+    // Stop the timer
+    function stopTimer() {
+        gameActive = false;
+        if (timerInterval) clearInterval(timerInterval);
+    }
+
+    // Get time taken
+    function getTimeTaken() {
+        return secondsElapsed;
+    }
+
+    // Initialize keyboard
+    function initializeKeyboard() {
+        const keyboard = document.getElementById('letterKeyboard');
+        keyboard.innerHTML = '';
+
+        alphabet.forEach(letter => {
+            const button = document.createElement('button');
+            button.className = 'letter-btn';
+            button.textContent = letter;
+            button.id = `letter-${letter}`;
+            button.addEventListener('click', () => makeGuessFromKeyboard(letter, button));
+            keyboard.appendChild(button);
+        });
+    }
+
+    // Make guess from keyboard click
+    function makeGuessFromKeyboard(letter, buttonElement) {
+        if (usedLetters.includes(letter) || !currentGameId) {
+            return;
+        }
+
+        // Disable button immediately
+        buttonElement.disabled = true;
+        buttonElement.classList.add('used');
+
+        // Make the guess
+        document.getElementById('letterInput').value = letter;
+        makeGuess();
+    }
+
+    // Start new game
+    async function startNewGame() {
+        try {
+            console.log('Fetching new game...');
+            const response = await fetch('{% url "hangman_app:new_game" %}');
+            const data = await response.json();
+
+            console.log('New game created:', data);
+
+            if (data.error) {
+                alert('Oyun başlatılırken hata oluştu');
+                return;
+            }
+
+            currentGameId = data.game_id;
+            console.log('Current game ID set to:', currentGameId);
+            updateGameDisplay(data);
+        } catch (error) {
+            console.error('Error starting new game:', error);
+        }
+    }
+
+    function updateGameDisplay(data) {
+        document.getElementById('wordDisplay').textContent = data.masked_word.split('').join(' ');
+        document.getElementById('category').textContent = data.category;
+        document.getElementById('hint').textContent = data.hint || 'İpucu yok';
+        document.getElementById('guessesLeft').textContent = data.guesses_left;
+        const totalGuesses = 6;
+        const incorrectCount = totalGuesses - data.guesses_left;
+        document.getElementById('incorrectCount').textContent = incorrectCount;
+
+        let diffText = data.difficulty.toUpperCase();
+        if (diffText === 'EASY') diffText = 'KOLAY';
+        if (diffText === 'MEDIUM') diffText = 'ORTA';
+        if (diffText === 'HARD') diffText = 'ZOR';
+
+        document.getElementById('diffTag').textContent = diffText;
+        document.getElementById('guessedLetters').innerHTML = '';
+        document.getElementById('letterInput').value = '';
+        document.getElementById('timerDisplay').textContent = '0:00';
+
+        // Start the timer for new game
+        startTimer();
+
+        // Reset hangman
+        hangmanParts.forEach(part => {
+            document.getElementById(part).classList.add('hidden');
+        });
+
+        // Show current parts based on incorrect guesses
+        // Assuming max 6 guesses
+        const totalGuesses = 6;
+        const incorrectCount = totalGuesses - data.guesses_left;
+
+        for (let i = 0; i < incorrectCount; i++) {
+            if (i < hangmanParts.length) {
+                document.getElementById(hangmanParts[i]).classList.remove('hidden');
+            }
+        }
+
+        // Initialize keyboard for the new game
+        initializeKeyboard();
+        usedLetters = [];
+    }
+
+    async function makeGuess() {
+        const inputEl = document.getElementById('letterInput');
+        // Portuguese/Turkish locale safe uppercase
+        const letter = inputEl.value.toLocaleUpperCase('tr-TR');
+        inputEl.value = letter; // Update input visual
+
+        if (!letter.match(/[A-ZÇĞİÖŞÜ]/)) {
+            showMessage('Lütfen geçerli bir harf girin (A-Z, Ç, Ğ, İ, Ö, Ş, Ü)', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch('{% url "hangman_app:make_guess" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+                body: JSON.stringify({ letter: letter, game_id: currentGameId, time_taken: secondsElapsed })
+            });
+
+            const data = await response.json();
+
+            if (response.status === 400) {
+                showMessage(data.error, 'error');
+                return;
+            }
+
+            // Update display
+            updateLettersDisplay(data.guessed_letters);
+            document.getElementById('wordDisplay').textContent = data.masked_word.split('').join(' ');
+            document.getElementById('guessesLeft').textContent = data.guesses_left;
+            document.getElementById('incorrectCount').textContent = data.guesses_left <= 6 ? 6 - data.guesses_left : 6;
+
+            // Update hangman drawing
+            if (!data.correct) {
+                const incorrectCount = 6 - data.guesses_left;
+                if (incorrectCount > 0 && incorrectCount <= hangmanParts.length) {
+                    document.getElementById(hangmanParts[incorrectCount - 1]).classList.remove('hidden');
+                }
+            }
+
+            // Show message
+            if (data.correct) {
+                showMessage('Doğru! 🎉', 'success');
+            } else {
+                showMessage('Yanlış tahmin 😢', 'error');
+            }
+
+            // Check for game over
+            if (data.game_over) {
+                showGameOver(true, data);
+            } else if (data.game_won) {
+                showGameOver(false, data);
+            }
+
+            document.getElementById('letterInput').value = '';
+            document.getElementById('letterInput').focus();
+
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('Bir hata oluştu', 'error');
+        }
+    }
+
+    function updateLettersDisplay(letters) {
+        const container = document.getElementById('guessedLetters');
+        container.innerHTML = '';
+        usedLetters = letters.map(l => l.toLocaleUpperCase('tr-TR'));
+
+        letters.forEach(letter => {
+            const uLetter = letter.toLocaleUpperCase('tr-TR');
+            const badge = document.createElement('span');
+            badge.className = 'letter-badge';
+            badge.textContent = uLetter;
+            container.appendChild(badge);
+
+            // Update keyboard button state
+            const btn = document.getElementById(`letter-${uLetter}`);
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('used');
+            }
+        });
+    }
+
+    function showMessage(message, type) {
+        const msgEl = document.getElementById('message');
+        msgEl.textContent = message;
+        msgEl.className = `message ${type} slide-in`;
+        setTimeout(() => msgEl.className = 'message', 3000);
+    }
+
+    function showGameOver(isLost, data) {
+        const overlay = document.getElementById('gameOverOverlay');
+        const title = document.getElementById('gameOverTitle');
+        const message = document.getElementById('gameOverMessage');
+        const finalWord = document.getElementById('finalWord');
+        const finalScore = document.getElementById('finalScore');
+
+        if (isLost) {
+            title.textContent = 'Oyun Bitti! 😢';
+            title.className = 'pulse';
+            message.textContent = 'Kaybettin! Kelime şuydu:';
+            finalWord.innerHTML = `<div class="lost-word">${data.word.toUpperCase()}</div>`;
+            finalScore.innerHTML = '';
+        } else {
+            title.textContent = 'Kazandın! 🎉';
+            title.className = 'bounce';
+            message.textContent = `Tebrikler! Kelimeyi doğru bildin!`;
+            finalWord.innerHTML = `<div class="won-word">${data.word.toUpperCase()}</div>`;
+            finalScore.innerHTML = `<div class="final-score">Puan: ${data.score}</div>`;
+        }
+
+        overlay.classList.remove('hidden');
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // Event listeners
+    document.getElementById('guessBtn').addEventListener('click', makeGuess);
+    document.getElementById('letterInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') makeGuess();
+    });
+
+    // Initialize - only load game if one exists
+    async function initializeGame() {
+        // Check URL for game_id parameter (from difficulty selection)
+        const urlParams = new URLSearchParams(window.location.search);
+        const gameIdFromUrl = urlParams.get('game_id');
+
+        console.log('Initializing game. URL param game_id:', gameIdFromUrl);
+
+        if (gameIdFromUrl) {
+            // We came from difficulty selection, load that game
+            currentGameId = parseInt(gameIdFromUrl);
+            console.log('Loading existing game:', currentGameId);
+            loadExistingGame();
+        } else {
+            // Fresh page load or "Start New Game" button, create new game with AI
+            // Reset currentGameId to ensure we don't load an old game
+            currentGameId = null;
+            console.log('Starting new game');
+            startNewGame();
+        }
+    }
+
+    function loadExistingGame() {
+        if (!currentGameId) return;
+
+        fetch(`/api/game-state/${currentGameId}/`)
+            .then(response => response.json())
+            .then(data => {
+                updateGameDisplay(data);
+                updateLettersDisplay(data.guessed_letters);
+            })
+            .catch(error => {
+                console.error('Error loading existing game:', error);
+                startNewGame();
+            });
+    }
+
+    // Initialize
+    initializeGame();
+</script>
+{% endblock %}

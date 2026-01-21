@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="stats-container">
+    <div class="stats-header">
+        <h1>Oyun İstatistikleri</h1>
+        <a href="{% url 'hangman_app:index' %}" class="btn btn-secondary">← Ana Sayfaya Dön</a>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card fade-in">
+            <div class="stat-value">{{ player.total_games }}</div>
+            <div class="stat-label">Toplam Oyun</div>
+        </div>
+
+        <div class="stat-card fade-in">
+            <div class="stat-value wins">{{ player.wins }}</div>
+            <div class="stat-label">Galibiyet</div>
+        </div>
+
+        <div class="stat-card fade-in">
+            <div class="stat-value losses">{{ player.losses }}</div>
+            <div class="stat-label">Mağlubiyet</div>
+        </div>
+
+        <div class="stat-card fade-in">
+            <div class="stat-value">{{ player.total_score }}</div>
+            <div class="stat-label">Toplam Puan</div>
+        </div>
+
+        <div class="stat-card fade-in">
+            <div class="stat-value">
+                {% if player.current_difficulty == 'easy' %}
+                KOLAY
+                {% elif player.current_difficulty == 'medium' %}
+                ORTA
+                {% elif player.current_difficulty == 'hard' %}
+                ZOR
+                {% else %}
+                {{ player.current_difficulty|upper }}
+                {% endif %}
+            </div>
+            <div class="stat-label">Zorluk Seviyesi</div>
+        </div>
+
+        <div class="stat-card fade-in">
+            <div class="stat-value">
+                {% if player.total_games > 0 %}
+                {{ player.calculate_win_rate|floatformat:1 }}%
+                {% else %}
+                0%
+                {% endif %}
+            </div>
+            <div class="stat-label">Kazanma Oranı</div>
+        </div>
+    </div>
+
+    <div class="game-history">
+        <h2>Son Oyunlar</h2>
+        {% if games %}
+        <div class="history-table">
+            <div class="table-header">
+                <div class="col-word">Kelime</div>
+                <div class="col-difficulty">Zorluk</div>
+                <div class="col-result">Sonuç</div>
+                <div class="col-score">Puan</div>
+            </div>
+            {% for game in games %}
+            <div class="table-row {% if game.status == 'won' %}win{% else %}loss{% endif %}">
+                <div class="col-word">{{ game.word.word|upper }}</div>
+                <div class="col-difficulty">
+                    {% if game.difficulty == 'easy' %}
+                    <span class="badge">KOLAY</span>
+                    {% elif game.difficulty == 'medium' %}
+                    <span class="badge">ORTA</span>
+                    {% elif game.difficulty == 'hard' %}
+                    <span class="badge">ZOR</span>
+                    {% else %}
+                    <span class="badge">{{ game.difficulty|upper }}</span>
+                    {% endif %}
+                </div>
+                <div class="col-result">
+                    {% if game.status == 'won' %}
+                    <span class="badge success">✓ Kazandı</span>
+                    {% else %}
+                    <span class="badge danger">✗ Kaybetti</span>
+                    {% endif %}
+                </div>
+                <div class="col-score">
+                    {% if game.status == 'won' %}
+                    {{ game.score }}
+                    {% else %}
+                    0
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-games">Henüz oyun oynanmadı. Geçmişini görmek için oynamaya başla!</p>
+        {% endif %}
+    </div>
+
+    <div class="ai-insights">
+        <h3>🤖 Yapay Zeka Analizi</h3>
+        <p>Yapay zeka performansını analiz eder ve zorluğu buna göre ayarlar:</p>
+        <ul>
+            <li>
+                <strong>Güncel Kazanma Oranı:</strong>
+                {% if player.total_games > 0 %}
+                {{ player.calculate_win_rate|floatformat:1 }}%
+                {% else %}
+                Henüz hesaplanmadı
+                {% endif %}
+            </li>
+            <li><strong>Zorluk İlerlemesi:</strong> Performansına göre Kolay → Orta → Zor</li>
+            <li><strong>Adil Puanlama:</strong> Puanlar zorluk seviyesi ve kalan haklara göre verilir</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="registration-container">
+    <div class="registration-card">
+        <div class="registration-header">
+            <h1>Tekrar Hoşgeldin!</h1>
+            <p class="subtitle">Oynamaya devam etmek için giriş yap</p>
+        </div>
+
+        <form id="loginForm" class="registration-form">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="email">E-posta</label>
+                <input type="email" id="email" name="email" class="form-input" placeholder="E-posta adresini gir"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Şifre</label>
+                <input type="password" id="password" name="password" class="form-input" placeholder="Şifreni gir"
+                    required>
+            </div>
+
+            <div id="message" class="message"></div>
+
+            <button type="submit" class="btn btn-primary btn-lg registration-btn">
+                Giriş Yap
+            </button>
+        </form>
+
+        <div class="registration-info">
+            <p>Hesabın yok mu? <a href="{% url 'hangman_app:register' %}" class="register-link">Buradan kayıt ol</a></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value.trim();
+
+        if (!email || !password) {
+            showMessage('Lütfen tüm alanları doldurun', 'error');
+            return;
+        }
+
+        // Submit login
+        fetch('{% url "hangman_app:login" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken'),
+            },
+            body: JSON.stringify({
+                email: email,
+                password: password,
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showMessage(data.error, 'error');
+                } else {
+                    showMessage('Giriş başarılı! Yönlendiriliyor...', 'success');
+                    setTimeout(() => {
+                        window.location.href = '{% url "hangman_app:index" %}';
+                    }, 1000);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showMessage('Bir hata oluştu. Lütfen tekrar deneyin.', 'error');
+            });
+    });
+
+    function showMessage(text, type) {
+        const messageDiv = document.getElementById('message');
+        messageDiv.textContent = text;
+        messageDiv.className = `message ${type}`;
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+</script>
+
+<style>
+    .register-link {
+        color: var(--primary-color);
+        text-decoration: none;
+        font-weight: 600;
+        transition: color 0.3s ease;
+    }
+
+    .register-link:hover {
+        color: var(--secondary-color);
+        text-decoration: underline;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="welcome-container">
+    <div class="logout-btn-container">
+        <a href="{% url 'hangman_app:logout' %}" class="btn btn-logout">Çıkış Yap</a>
+    </div>
+
+    <div class="welcome-content fade-in">
+        <div class="logo">🎮</div>
+        <h1>Adam Asmaca</h1>
+        <p class="subtitle">Yapay Zeka Destekli Kelime Tahmin Oyunu</p>
+        <p class="player-greeting">Hoşgeldin, {{ request.user.first_name }} {{ request.user.last_name }}!</p>
+
+        <div class="player-info-box">
+            <div class="info-item">
+                <span class="label">Oynanan Oyun:</span>
+                <span class="value" id="gamesPlayed">{{ player.total_games }}</span>
+            </div>
+            <div class="info-item">
+                <span class="label">Galibiyet:</span>
+                <span class="value wins">{{ player.wins }}</span>
+            </div>
+            <div class="info-item">
+                <span class="label">Mağlubiyet:</span>
+                <span class="value losses">{{ player.losses }}</span>
+            </div>
+            <div class="info-item">
+                <span class="label">Puan:</span>
+                <span class="value">{{ player.total_score }}</span>
+            </div>
+            <div class="info-item">
+                <span class="label">En İyi Süre:</span>
+                <span class="value" id="bestTimeDisplay">{{ player.best_time_display }}</span>
+            </div>
+        </div>
+
+        <div class="difficulty-display">
+            <span class="difficulty-label">Zorluk Seviyesi:</span>
+            {% if player.current_difficulty == 'easy' %}
+            <span class="difficulty-badge" id="difficultyBadge">KOLAY</span>
+            {% elif player.current_difficulty == 'medium' %}
+            <span class="difficulty-badge" id="difficultyBadge">ORTA</span>
+            {% elif player.current_difficulty == 'hard' %}
+            <span class="difficulty-badge" id="difficultyBadge">ZOR</span>
+            {% else %}
+            <span class="difficulty-badge" id="difficultyBadge">{{ player.current_difficulty|upper }}</span>
+            {% endif %}
+        </div>
+
+        <div class="button-group">
+            <button class="btn btn-primary btn-lg" id="startGameBtn">Yeni Oyun Başlat</button>
+            <a href="{% url 'hangman_app:difficulty_selection' %}" class="btn btn-secondary btn-lg">Zorluk Seç</a>
+            <button class="btn btn-secondary" id="statsBtn">İstatistikler</button>
+        </div>
+
+        <div class="ai-message">
+            <p class="ai-thinking">🤖 Yapay Zeka performansını analiz ediyor...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('startGameBtn').addEventListener('click', function () {
+        // Clear any stored game ID so AI determines difficulty
+        sessionStorage.removeItem('activeGameId');
+        sessionStorage.removeItem('selectedDifficulty');
+        window.location.href = '{% url "hangman_app:game" %}';
+    });
+
+    document.getElementById('statsBtn').addEventListener('click', function () {
+        window.location.href = '{% url "hangman_app:stats" %}';
+    });
+</script>
+{% endblock %}

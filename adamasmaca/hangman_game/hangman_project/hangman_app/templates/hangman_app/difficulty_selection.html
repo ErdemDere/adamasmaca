@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="difficulty-container">
+    <div class="difficulty-content fade-in">
+        <div class="difficulty-header">
+            <h1>Zorluk Seviyesini Seçin</h1>
+            <p class="subtitle">Mücadele seviyeni seç ve kelime tahmin yeteneklerini test et!</p>
+        </div>
+
+        <div class="difficulty-options">
+            <!-- Easy -->
+            <div class="difficulty-card easy-card" onclick="selectDifficulty('easy')">
+                <div class="difficulty-emoji">🍃</div>
+                <h2>Kolay</h2>
+                <p class="difficulty-description">Basit ve anlaşılır kelimeler</p>
+                <div class="difficulty-specs">
+                    <div class="spec">
+                        <span class="spec-label">Tahmin Hakkı:</span>
+                        <span class="spec-value">8</span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-label">Kelime Uzunluğu:</span>
+                        <span class="spec-value">Kısa</span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-label">Taban Puan:</span>
+                        <span class="spec-value">10 p</span>
+                    </div>
+                </div>
+                <button class="btn btn-easy">Kolay Oyna</button>
+            </div>
+
+            <!-- Medium -->
+            <div class="difficulty-card medium-card" onclick="selectDifficulty('medium')">
+                <div class="difficulty-emoji">🔥</div>
+                <h2>Orta</h2>
+                <p class="difficulty-description">Çeşitli kelimelerle orta zorluk</p>
+                <div class="difficulty-specs">
+                    <div class="spec">
+                        <span class="spec-label">Tahmin Hakkı:</span>
+                        <span class="spec-value">6</span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-label">Kelime Uzunluğu:</span>
+                        <span class="spec-value">Orta</span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-label">Taban Puan:</span>
+                        <span class="spec-value">25 p</span>
+                    </div>
+                </div>
+                <button class="btn btn-medium">Orta Oyna</button>
+            </div>
+
+            <!-- Hard -->
+            <div class="difficulty-card hard-card" onclick="selectDifficulty('hard')">
+                <div class="difficulty-emoji">❄️</div>
+                <h2>Zor</h2>
+                <p class="difficulty-description">Zorlayıcı ve karmaşık kelimeler</p>
+                <div class="difficulty-specs">
+                    <div class="spec">
+                        <span class="spec-label">Tahmin Hakkı:</span>
+                        <span class="spec-value">4</span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-label">Kelime Uzunluğu:</span>
+                        <span class="spec-value">Uzun</span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-label">Taban Puan:</span>
+                        <span class="spec-value">50 p</span>
+                    </div>
+                </div>
+                <button class="btn btn-hard">Zor Oyna</button>
+            </div>
+        </div>
+
+        <div class="ai-recommendation">
+            <h3>🤖 Yapay Zeka Önerisi</h3>
+            <p>Performansına göre:</p>
+            <div class="recommendation-box">
+                <span class="recommendation-text">
+                    {% if player.total_games == 0 %}
+                    Oyuna alışmak için <strong>Kolay</strong> ile başla!
+                    {% elif player.calculate_win_rate >= 75 %}
+                    Harika gidiyorsun! Gerçek bir meydan okuma için <strong>Zor</strong> dene!
+                    {% elif player.calculate_win_rate >= 55 %}
+                    <strong>ORTA</strong> seviye için hazırsın!
+                    {% else %}
+                    <strong>{{ player.current_difficulty|upper }}</strong> ile pratik yapmaya devam et!
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+
+        <div class="button-group">
+            <a href="{% url 'hangman_app:index' %}" class="btn btn-secondary">← Ana Sayfaya Dön</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    function selectDifficulty(difficulty) {
+        // Show loading animation
+        const card = document.querySelector(`.${difficulty}-card`);
+        card.classList.add('pulse');
+
+        // Create and start game with selected difficulty
+        fetch('{% url "hangman_app:new_game" %}?difficulty=' + difficulty)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    alert('Oyun oluşturulurken hata: ' + data.error);
+                    card.classList.remove('pulse');
+                    return;
+                }
+                // Redirect to game page with game_id as query parameter
+                // This way the game_id is lost on page refresh, starting a new game
+                window.location.href = '{% url "hangman_app:game" %}?game_id=' + data.game_id;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Oyun oluşturulurken hata oluştu');
+                card.classList.remove('pulse');
+            });
+    }
+
+    // Add hover animation
+    document.querySelectorAll('.difficulty-card').forEach(card => {
+        card.addEventListener('mouseenter', function () {
+            this.style.transform = 'translateY(-10px)';
+        });
+        card.addEventListener('mouseleave', function () {
+            this.style.transform = 'translateY(0)';
+        });
+    });
+</script>
+{% endblock %}
